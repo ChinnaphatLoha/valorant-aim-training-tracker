@@ -257,16 +257,16 @@ export default function DashboardPage() {
                           <TableCell
                             sx={{
                               color:
-                                match.rrChange > 0
+                                (match.rrChange ?? 0) > 0
                                   ? '#46d782'
-                                  : match.rrChange < 0
+                                  : (match.rrChange ?? 0) < 0
                                     ? '#ff4655'
                                     : 'text.primary',
                               fontWeight: 800,
                             }}
                           >
-                            {match.rrChange > 0 ? '+' : ''}
-                            {match.rrChange}
+                            {(match.rrChange ?? 0) > 0 ? '+' : ''}
+                            {match.rrChange ?? 0}
                           </TableCell>
                           <TableCell>{match.acs || '-'}</TableCell>
                         </TableRow>
