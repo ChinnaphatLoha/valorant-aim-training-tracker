@@ -1,0 +1,235 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                    String                  @id @default(cuid())
+  email                 String                  @unique
+  username              String                  @unique
+  passwordHash          String
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+  
+  // Relations
+  trainingDays          TrainingDay[]
+  rankedMatches         RankedMatch[]
+  deathmatchGames       DeathmatchGame[]
+  rangeBotChallenges    RangeBotChallenge[]
+  movingBotChallenges   MovingBotChallenge[]
+  checklistItems        ChecklistItem[]
+  checklistCompletions  ChecklistCompletion[]
+  reflections           Reflection[]
+  userSettings          UserSettings?
+
+  @@map("users")
+}
+
+model UserSettings {
+  id                String  @id @default(cuid())
+  userId            String  @unique
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  currentRank       String  @default("Unranked")
+  currentRR         Int     @default(0)
+  mainAgent         String?
+  mainWeapon        String?
+  themeMode         String  @default("dark")
+  emailNotifications Boolean @default(true)
+  
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("user_settings")
+}
+
+model TrainingDay {
+  id                  String                  @id @default(cuid())
+  userId              String
+  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  date                DateTime                @unique(map: "unique_user_date")
+  notes               String?
+  
+  // Relations
+  trainingSessions    TrainingSession[]
+  reflections         Reflection[]
+  checklistCompletions ChecklistCompletion[]
+  
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+
+  @@unique([userId, date])
+  @@map("training_days")
+}
+
+model TrainingSession {
+  id                String                  @id @default(cuid())
+  trainingDayId     String
+  trainingDay       TrainingDay             @relation(fields: [trainingDayId], references: [id], onDelete: Cascade)
+  
+  type              String                  // "range" | "deathmatch" | "ranked"
+  durationMinutes   Int?
+  notes             String?
+  
+  // Relations (polymorphic-like)
+  rangeBotChallenges RangeBotChallenge[]
+  movingBotChallenges MovingBotChallenge[]
+  deathmatchGames   DeathmatchGame[]
+  
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@map("training_sessions")
+}
+
+model RangeBotChallenge {
+  id                String            @id @default(cuid())
+  userId            String
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingSessionId String?
+  trainingSession   TrainingSession?  @relation(fields: [trainingSessionId], references: [id], onDelete: SetNull)
+  
+  date              DateTime          @default(now())
+  attempt           Int               // 1, 2, or 3
+  difficulty        String            // "easy" | "medium" | "hard"
+  weaponUsed        String
+  score             Int               // bots killed (out of 30)
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([userId, date, attempt])
+  @@map("range_bot_challenges")
+}
+
+model MovingBotChallenge {
+  id                String            @id @default(cuid())
+  userId            String
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingSessionId String?
+  trainingSession   TrainingSession?  @relation(fields: [trainingSessionId], references: [id], onDelete: SetNull)
+  
+  date              DateTime          @default(now())
+  attempt           Int               // 1, 2, or 3
+  weaponUsed        String
+  timeSeconds       Float             // time to kill 50 bots in seconds
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([userId, date, attempt])
+  @@map("moving_bot_challenges")
+}
+
+model DeathmatchGame {
+  id                String            @id @default(cuid())
+  userId            String
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingSessionId String?
+  trainingSession   TrainingSession?  @relation(fields: [trainingSessionId], references: [id], onDelete: SetNull)
+  
+  date              DateTime          @default(now())
+  gameNumber        Int               // 1 or 2 per day
+  kills             Int
+  deaths            Int
+  score             Int
+  weaponFocus       String?
+  notes             String?
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([userId, date, gameNumber])
+  @@map("deathmatch_games")
+}
+
+model RankedMatch {
+  id                String    @id @default(cuid())
+  userId            String
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  date              DateTime  @default(now())
+  rank              String
+  rrChange          Int       // positive or negative
+  agentPlayed       String
+  map               String
+  
+  // Performance metrics
+  acs               Int?
+  killsPerRound     Float?
+  damagePerRound    Float?
+  kastPercent       Float?
+  firstBloodPercent Float?
+  headshotPercent   Float?
+  
+  // Optional notes
+  mistakesMade      String?
+  keyTakeaways      String?
+  mentalState       String?
+  areasToImprove    String?
+  
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@map("ranked_matches")
+}
+
+model ChecklistItem {
+  id                    String                  @id @default(cuid())
+  userId                String
+  user                  User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  text                  String
+  isPredefined          Boolean                 @default(false)
+  category              String?                 // e.g., "crosshair", "utility", "focus"
+  
+  // Relations
+  completions           ChecklistCompletion[]
+  
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  @@map("checklist_items")
+}
+
+model ChecklistCompletion {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingDayId   String
+  trainingDay     TrainingDay   @relation(fields: [trainingDayId], references: [id], onDelete: Cascade)
+  checklistItemId String
+  checklistItem   ChecklistItem @relation(fields: [checklistItemId], references: [id], onDelete: Cascade)
+  
+  completed       Boolean       @default(false)
+  
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([userId, trainingDayId, checklistItemId])
+  @@map("checklist_completions")
+}
+
+model Reflection {
+  id            String       @id @default(cuid())
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainingDayId String
+  trainingDay   TrainingDay  @relation(fields: [trainingDayId], references: [id], onDelete: Cascade)
+  
+  whatWentWell  String?
+  mistakesNotes String?
+  focusNext     String?
+  goalsTomorrow String?
+  
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  @@unique([userId, trainingDayId])
+  @@map("reflections")
+}
